@@ -1,0 +1,26 @@
+# Core ML dependencies (CPU versions for Streamlit Cloud)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.1.0+cpu
+torchaudio==2.1.0+cpu
+
+# Whisper for ASR
+openai-whisper==20231117
+
+# Translation (NLLB) - using smaller model
+transformers==4.36.0
+sentencepiece
+sacremoses
+
+# TTS - using gTTS as primary (lighter weight)
+gTTS==2.4.0
+
+# Audio processing
+soundfile
+numpy
+pydub
+
+# Web UI
+streamlit>=1.28.0
+
+# Speech recognition fallback
+SpeechRecognition==3.10.0

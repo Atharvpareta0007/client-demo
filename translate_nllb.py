@@ -1,21 +1,25 @@
-# translate_nllb.py - Streamlit Cloud Compatible Version
+# translate_nllb.py - Streamlit Cloud Compatible Version (Memory Optimized)
 import streamlit as st
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 import torch
 
+# Use smaller distilled model for Streamlit Cloud (less memory)
+MODEL_NAME = "facebook/nllb-200-distilled-600M"
+
 @st.cache_resource
 def load_nllb_model():
     """Load NLLB model with caching for Streamlit"""
-    model_name = "facebook/nllb-200-distilled-600M"
     print("Loading NLLB Model...")
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
     
-    # Use CPU for Streamlit Cloud
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = model.to(device)
-    print(f"NLLB Model loaded on device: {device}")
+    # Load with low memory settings
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    model = AutoModelForSeq2SeqLM.from_pretrained(
+        MODEL_NAME,
+        torch_dtype=torch.float32,  # Use float32 for CPU
+        low_cpu_mem_usage=True  # Reduce memory during loading
+    )
     
+    print(f"NLLB Model loaded successfully")
     return tokenizer, model
 
 class NLLBTranslator:
@@ -25,16 +29,24 @@ class NLLBTranslator:
         self.target_lang = target_lang
 
     def translate(self, text: str) -> str:
-        # Set source language
-        self.tokenizer.src_lang = self.source_lang
-        
-        inputs = self.tokenizer(text, return_tensors="pt")
-        # Move inputs to same device as model
-        inputs = {k: v.to(self.model.device) for k, v in inputs.items()}
-        
-        generated_tokens = self.model.generate(
-            **inputs,
-            forced_bos_token_id=self.tokenizer.lang_code_to_id[self.target_lang],
-            max_length=256
-        )
-        return self.tokenizer.batch_decode(generated_tokens, skip_special_tokens=True)[0]
+        try:
+            # Set source language
+            self.tokenizer.src_lang = self.source_lang
+            
+            inputs = self.tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
+            
+            generated_tokens = self.model.generate(
+                **inputs,
+                forced_bos_token_id=self.tokenizer.lang_code_to_id[self.target_lang],
+                max_length=256,
+                num_beams=2,  # Reduce beam search to save memory
+                early_stopping=True
+            )
+            
+            result = self.tokenizer.batch_decode(generated_tokens, skip_special_tokens=True)[0]
+            return result
+            
+        except Exception as e:
+            print(f"Translation error: {e}")
+            # Fallback: return original text with error note
+            return f"[Translation failed: {text}]"

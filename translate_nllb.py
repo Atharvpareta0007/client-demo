@@ -1,52 +1,42 @@
-# translate_nllb.py - Streamlit Cloud Compatible Version (Memory Optimized)
-import streamlit as st
-from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-import torch
+# translate_nllb.py - Lightweight Translation for Streamlit Cloud
+# Using deep-translator which uses Google Translate API (no heavy models needed)
 
-# Use smaller distilled model for Streamlit Cloud (less memory)
-MODEL_NAME = "facebook/nllb-200-distilled-600M"
+from deep_translator import GoogleTranslator
 
-@st.cache_resource
-def load_nllb_model():
-    """Load NLLB model with caching for Streamlit"""
-    print("Loading NLLB Model...")
-    
-    # Load with low memory settings
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForSeq2SeqLM.from_pretrained(
-        MODEL_NAME,
-        torch_dtype=torch.float32,  # Use float32 for CPU
-        low_cpu_mem_usage=True  # Reduce memory during loading
-    )
-    
-    print(f"NLLB Model loaded successfully")
-    return tokenizer, model
+# Language code mapping from NLLB format to Google Translate format
+LANG_MAP = {
+    "fra_Latn": "fr",   # French
+    "deu_Latn": "de",   # German
+    "spa_Latn": "es",   # Spanish
+    "hin_Deva": "hi",   # Hindi
+    "zho_Hans": "zh-CN", # Chinese Simplified
+    "arb_Arab": "ar",   # Arabic
+    "rus_Cyrl": "ru",   # Russian
+}
 
 class NLLBTranslator:
+    """Lightweight translator using Google Translate API"""
+    
     def __init__(self, target_lang="fra_Latn", source_lang="eng_Latn"):
-        self.tokenizer, self.model = load_nllb_model()
-        self.source_lang = source_lang
-        self.target_lang = target_lang
+        # Convert NLLB language codes to Google Translate codes
+        self.source_lang = "en"  # Always English source
+        self.target_lang = LANG_MAP.get(target_lang, "fr")  # Default to French
+        
+        print(f"Translator initialized: en → {self.target_lang}")
 
     def translate(self, text: str) -> str:
         try:
-            # Set source language
-            self.tokenizer.src_lang = self.source_lang
+            if not text or not text.strip():
+                return text
             
-            inputs = self.tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
+            # Use Google Translate via deep-translator (free, no API key needed)
+            translator = GoogleTranslator(source='en', target=self.target_lang)
+            result = translator.translate(text)
             
-            generated_tokens = self.model.generate(
-                **inputs,
-                forced_bos_token_id=self.tokenizer.lang_code_to_id[self.target_lang],
-                max_length=256,
-                num_beams=2,  # Reduce beam search to save memory
-                early_stopping=True
-            )
-            
-            result = self.tokenizer.batch_decode(generated_tokens, skip_special_tokens=True)[0]
+            print(f"Translated: '{text[:50]}...' → '{result[:50]}...'")
             return result
             
         except Exception as e:
             print(f"Translation error: {e}")
-            # Fallback: return original text with error note
-            return f"[Translation failed: {text}]"
+            # Fallback: return original text
+            return f"[Translation unavailable] {text}"

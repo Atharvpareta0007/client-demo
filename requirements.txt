@@ -5,10 +5,8 @@ torchaudio
 # Whisper for ASR
 openai-whisper
 
-# Translation (NLLB)
-transformers
-sentencepiece
-sacremoses
+# Translation - lightweight API-based (replaces heavy NLLB model)
+deep-translator
 
 # TTS - using gTTS (lightweight)
 gTTS
